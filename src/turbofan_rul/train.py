@@ -1,4 +1,5 @@
 """Train baseline RUL models and log them to MLflow."""
+
 from pathlib import Path
 
 import mlflow
@@ -21,8 +22,14 @@ def rmse(y_true, y_pred) -> float:
 
 def run_experiment(name, model, X_train, y_train, X_test, y_test) -> float:
     with mlflow.start_run(run_name=name):
-        mlflow.log_params({"model": name, "rul_cap": RUL_CAP,
-                           "n_features": X_train.shape[1], "seed": SEED})
+        mlflow.log_params(
+            {
+                "model": name,
+                "rul_cap": RUL_CAP,
+                "n_features": X_train.shape[1],
+                "seed": SEED,
+            }
+        )
         model.fit(X_train, y_train)
         score = rmse(y_test, model.predict(X_test))
         mlflow.log_metric("test_rmse", score)
@@ -44,9 +51,7 @@ def main() -> None:
         .sort_values("unit")
         .reset_index(drop=True)
     )
-    y_test = pd.read_csv(
-        DATA_DIR / "RUL_FD001.txt", sep=r"\s+", header=None
-    ).iloc[:, 0]
+    y_test = pd.read_csv(DATA_DIR / "RUL_FD001.txt", sep=r"\s+", header=None).iloc[:, 0]
 
     if len(test_last) != len(y_test):
         raise ValueError(
@@ -54,9 +59,7 @@ def main() -> None:
             f"found {len(test_last)} engines and {len(y_test)} RUL values."
         )
 
-    feature_cols = [
-        col for col in SETTING_COLS + SENSOR_COLS if col not in DROP_COLS
-    ]
+    feature_cols = [col for col in SETTING_COLS + SENSOR_COLS if col not in DROP_COLS]
     X_train = train_df[feature_cols]
     y_train = train_df["rul"]
     X_test = test_last[feature_cols]
@@ -77,6 +80,7 @@ def main() -> None:
         X_test,
         y_test,
     )
+
 
 if __name__ == "__main__":
     main()

@@ -1,4 +1,4 @@
-"""Loading and labeling the C-MAPSS FD001 data."""
+"""Loading and labeling the C-MAPSS FD001 data"""
 
 from pathlib import Path
 

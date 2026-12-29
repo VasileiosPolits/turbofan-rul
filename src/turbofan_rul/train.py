@@ -1,5 +1,4 @@
 """Train baseline RUL models and log them to MLflow."""
-
 from pathlib import Path
 
 import mlflow
@@ -13,7 +12,9 @@ from turbofan_rul.data import RUL_CAP, SENSOR_COLS, SETTING_COLS, add_rul, load_
 
 DATA_DIR = Path("data/raw")
 SEED = 42
-DROP_COLS: list[str] = []  # TODO: fill in from your exploration notebook
+DROP_COLS: list[str] = [
+    "setting_3", "s_1", "s_5", "s_10", "s_16", "s_18", "s_19",
+]
 
 
 def rmse(y_true, y_pred) -> float:
@@ -22,16 +23,13 @@ def rmse(y_true, y_pred) -> float:
 
 def run_experiment(name, model, X_train, y_train, X_test, y_test) -> float:
     with mlflow.start_run(run_name=name):
-        mlflow.log_params(
-            {
-                "model": name,
-                "rul_cap": RUL_CAP,
-                "n_features": X_train.shape[1],
-                "seed": SEED,
-            }
-        )
+        mlflow.log_params({"model": name, "rul_cap": RUL_CAP,
+                           "n_features": X_train.shape[1], "seed": SEED})
         model.fit(X_train, y_train)
-        score = rmse(y_test, model.predict(X_test))
+        preds = model.predict(X_test)
+        score = rmse(y_test, preds)
+        results = pd.DataFrame({"true_rul": y_test, "predicted_rul": preds.round(0)})
+        mlflow.log_text(results.to_csv(index=False), "predictions.csv")
         mlflow.log_metric("test_rmse", score)
         print(f"{name}: test RMSE = {score:.2f}")
         return score
@@ -51,7 +49,9 @@ def main() -> None:
         .sort_values("unit")
         .reset_index(drop=True)
     )
-    y_test = pd.read_csv(DATA_DIR / "RUL_FD001.txt", sep=r"\s+", header=None).iloc[:, 0]
+    y_test = pd.read_csv(
+        DATA_DIR / "RUL_FD001.txt", sep=r"\s+", header=None
+    ).iloc[:, 0]
 
     if len(test_last) != len(y_test):
         raise ValueError(
@@ -59,7 +59,9 @@ def main() -> None:
             f"found {len(test_last)} engines and {len(y_test)} RUL values."
         )
 
-    feature_cols = [col for col in SETTING_COLS + SENSOR_COLS if col not in DROP_COLS]
+    feature_cols = [
+        col for col in SETTING_COLS + SENSOR_COLS if col not in DROP_COLS
+    ]
     X_train = train_df[feature_cols]
     y_train = train_df["rul"]
     X_test = test_last[feature_cols]
@@ -80,7 +82,6 @@ def main() -> None:
         X_test,
         y_test,
     )
-
 
 if __name__ == "__main__":
     main()
